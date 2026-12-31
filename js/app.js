@@ -30,25 +30,32 @@ function renderSkills() {
   }
 }
 
-function renderProjects(filter = 'All') {
+function renderProjects(filter = 'Featured') {
   const grid = document.getElementById('work-grid');
   if (!grid) return;
 
-  grid.innerHTML = PORTFOLIO.projects
+  const isArchive = document.body.dataset.page === 'archive';
+  const list = PORTFOLIO.projects.filter((p) => {
+    if (filter === 'All') return true;
+    if (filter === 'Featured') return isArchive ? true : p.featured;
+    return p.category === filter;
+  });
+
+  grid.innerHTML = list
     .map((p) => {
       const sizeClass =
         p.aspect === '9:16'
           ? 'work-card work-card--vertical'
-          : p.id === 'artemis-mission'
-            ? 'work-card work-card--wide'
-            : 'work-card';
+          : 'work-card';
 
-      const hidden = filter !== 'All' && p.category !== filter ? ' is-hidden' : '';
+      const fallbackAttr = p.fallbackThumb
+        ? ` onerror="this.onerror=null;this.src='${p.fallbackThumb}';"`
+        : '';
 
       return `
-      <article class="${sizeClass}${hidden} reveal is-visible" data-project-id="${p.id}" tabindex="0" role="button" aria-label="Open ${p.title}">
+      <article class="${sizeClass} reveal is-visible" data-project-id="${p.id}" tabindex="0" role="button" aria-label="Play ${p.title}">
         <div class="work-media">
-          <img src="${p.thumbnail}" alt="${p.title}" />
+          <img src="${p.thumbnail}" alt="${p.title}"${fallbackAttr} />
           <span class="work-aspect-tag">${p.aspect}</span>
           <div class="work-play" aria-hidden="true">
             <span class="work-play-btn">
@@ -190,10 +197,14 @@ function openProjectModal(id) {
 
   const media = document.getElementById('modal-media');
   if (project.videoUrl) {
-    if (project.videoUrl.includes('youtube.com') || project.videoUrl.includes('vimeo.com')) {
+    if (
+      project.videoUrl.includes('youtube.com') ||
+      project.videoUrl.includes('vimeo.com') ||
+      project.videoUrl.includes('drive.google.com')
+    ) {
       media.innerHTML = `<iframe src="${project.videoUrl}" title="${project.title}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
     } else {
-      media.innerHTML = `<video src="${project.videoUrl}" controls autoplay playsinline poster="${project.thumbnail}"></video>`;
+      media.innerHTML = `<video src="${project.videoUrl}" controls autoplay playsinline poster="${project.fallbackThumb || project.thumbnail}"></video>`;
     }
   } else {
     media.innerHTML = `<img src="${project.thumbnail}" alt="${project.title}" />`;
@@ -201,9 +212,13 @@ function openProjectModal(id) {
 
   document.getElementById('modal-kicker').textContent = `${project.category} · ${project.aspect} · ${project.year}`;
   document.getElementById('modal-title').textContent = project.title;
+  const extLink = project.externalUrl
+    ? `<span><a href="${project.externalUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--graphite); font-weight: 600; text-decoration: none; border-bottom: 1.5px solid var(--pencil-yellow);">Open in Drive ↗</a></span>`
+    : '';
   document.getElementById('modal-details').innerHTML = `
     <span><strong>Role:</strong> ${project.role}</span>
     <span><strong>Tools:</strong> ${project.tools}</span>
+    ${extLink}
   `;
   document.getElementById('modal-summary').textContent = project.summary;
   document.getElementById('modal-note').textContent = `Director's note: "${project.note}"`;
@@ -371,7 +386,7 @@ function setupContact() {
 
 // Boot
 renderSkills();
-renderProjects('All');
+renderProjects(document.body.dataset.page === 'archive' ? 'All' : 'Featured');
 renderScripts();
 renderResume();
 renderSocials();
